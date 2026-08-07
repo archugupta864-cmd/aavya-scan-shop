@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ff4d2e">
+<link rel="manifest" href="manifest.json">
+<title>Aavya's Scan & Shop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f5f7;color:#17202a}
+header{background:#ff4d2e;color:#fff;padding:18px 16px;position:sticky;top:0;z-index:5}
+h1{font-size:25px;margin:0}.sub{font-size:12px;margin-top:4px;opacity:.9}
+main{max-width:700px;margin:auto;padding:14px}.card{background:#fff;border-radius:20px;padding:16px;margin-bottom:14px;box-shadow:0 5px 20px #0001}
+h2{margin:3px 0 14px;font-size:22px}
+.scanner{background:#080808;border-radius:18px;overflow:hidden;position:relative;min-height:300px}
+video{display:block;width:100%;height:330px;object-fit:cover}
+.target{position:absolute;left:13%;right:13%;top:25%;height:50%;border:3px solid #fff;border-radius:12px}
+.line{position:absolute;left:13%;right:13%;top:50%;height:3px;background:#ff3b30;box-shadow:0 0 14px #ff3b30;animation:scan 1.8s infinite}
+@keyframes scan{0%{transform:translateY(-95px)}50%{transform:translateY(95px)}100%{transform:translateY(-95px)}}
+.status{text-align:center;font-weight:bold;padding:12px 4px}
+.buttons{display:flex;gap:9px}.btn{flex:1;border:0;border-radius:12px;padding:14px;font-weight:800;font-size:15px}.start{background:#111;color:#fff}.stop{background:#ddd}
+.manual{display:flex;gap:8px}.manual input{flex:1;border:1px solid #ddd;border-radius:11px;padding:13px;font-size:16px}.manual button,.pay{border:0;border-radius:11px;background:#ff4d2e;color:#fff;font-weight:800;padding:13px 16px}
+.row{display:flex;justify-content:space-between;gap:8px;padding:12px 0;border-bottom:1px solid #eee}.product{font-weight:700}.small{font-size:12px;color:#777}.remove{border:0;background:#ffe8e3;color:#d33;border-radius:8px;padding:6px}
+.total{display:flex;justify-content:space-between;font-size:21px;font-weight:900;padding-top:14px}.pay{width:100%;margin-top:14px;font-size:16px;background:#16a34a}
+.empty{text-align:center;color:#777;padding:20px}
+.overlay{display:none;position:fixed;inset:0;background:#000a;z-index:20;align-items:center;justify-content:center;padding:16px}.modal{background:#fff;border-radius:20px;padding:22px;width:min(460px,100%);text-align:center}.close{float:right;border:0;border-radius:50%;width:32px;height:32px}
+.qr{width:190px;height:190px;margin:18px auto;border:12px solid #fff;outline:1px solid #ccc;background:
+linear-gradient(90deg,#111 10%,transparent 10% 20%,#111 20% 30%,transparent 30% 45%,#111 45% 55%,transparent 55% 65%,#111 65% 80%,transparent 80%),
+linear-gradient(#111 10%,transparent 10% 20%,#111 20% 30%,transparent 30% 45%,#111 45% 55%,transparent 55% 65%,#111 65% 80%,transparent 80%);cursor:pointer}
+.success{font-size:60px}.receipt{text-align:left;background:#f6f6f6;padding:13px;border-radius:12px;margin:14px 0}
+footer{text-align:center;color:#888;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><h1>🛒 Aavya's Scan & Shop</h1><div class="sub">Scan • Add • Bill • Pay</div></header>
+
+<main>
+<section class="card">
+<h2>📷 Barcode Scanner</h2>
+<div class="scanner">
+<video id="video" autoplay muted playsinline></video>
+<div class="target"></div><div class="line"></div>
+</div>
+<div class="status" id="status">Press START and allow camera access.</div>
+<div class="buttons">
+<button class="btn start" onclick="startScanner()">📷 START</button>
+<button class="btn stop" onclick="stopScanner()">⏹ STOP</button>
+</div>
+</section>
+
+<section class="card">
+<h2>🎮 Test a Fake Barcode</h2>
+<div class="manual">
+<input id="code" inputmode="numeric" placeholder="Example: 890001">
+<button onclick="scanCode()">SCAN</button>
+</div>
+<div class="small" style="margin-top:8px">890001–890012 are built-in game products.</div>
+</section>
+
+<section class="card">
+<h2>🧾 Bill</h2>
+<div id="bill"><div class="empty">Scan something to start shopping.</div></div>
+<div class="total"><span>Total</span><span>₹<span id="total">0</span></span></div>
+<button class="pay" onclick="openPay()">💳 PAY BILL</button>
+</section>
+</main>
+
+<footer>Fake supermarket game • No real payment</footer>
+
+<div class="overlay" id="pay">
+<div class="modal">
+<button class="close" onclick="closePay()">×</button>
+<h2>💳 Payment</h2><p>Amount: <b>₹<span id="amount">0</span></b></p>
+<p>Tap the QR to simulate payment.</p>
+<div class="qr" onclick="finishPay()"></div>
+<div class="small">Demo QR — no real money is transferred.</div>
+</div>
+</div>
+
+<div class="overlay" id="done">
+<div class="modal">
+<div class="success">✅</div><h2>Payment Successful!</h2>
+<div id="receipt" class="receipt"></div>
+<button class="pay" onclick="newOrder()">🛒 NEW SHOPPING</button>
+</div>
+</div>
+
+<script>
+const PRODUCTS={
+"890001":{name:"Milk 1 L",price:60,emoji:"🥛"},
+"890002":{name:"Bread",price:45,emoji:"🍞"},
+"890003":{name:"Instant Noodles",price:30,emoji:"🍜"},
+"890004":{name:"Biscuits",price:40,emoji:"🍪"},
+"890005":{name:"Apples 1 kg",price:120,emoji:"🍎"},
+"890006":{name:"Potato Chips",price:50,emoji:"🥔"},
+"890007":{name:"Chocolate",price:80,emoji:"🍫"},
+"890008":{name:"Orange Juice",price:90,emoji:"🧃"},
+"890009":{name:"Soap",price:55,emoji:"🧼"},
+"890010":{name:"Cereal",price:150,emoji:"🥣"},
+"890011":{name:"Toothpaste",price:95,emoji:"🪥"},
+"890012":{name:"Ice Cream",price:110,emoji:"🍦"}
+};
+let cart=[],stream=null,detector=null,running=false,last="",lastAt=0;
+
+function beep(){
+try{let C=window.AudioContext||window.webkitAudioContext,c=new C,o=c.createOscillator,g=c.createGain;
+o.frequency.value=880;g.gain.value=.08;o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.1)}catch(e){}
+}
+function add(code){
+code=String(code).trim();let p=PRODUCTS[code];
+if(!p){status("❌ Unknown barcode: "+code);return}
+cart.push({...p,code});beep();status("✅ "+p.name+" added — ₹"+p.price);render();
+}
+function status(x){document.getElementById("status").textContent=x}
+function render(){
+let b=document.getElementById("bill");
+b.innerHTML=cart.length?cart.map((p,i)=>`<div class="row"><div><span style="font-size:24px">${p.emoji}</span> <span class="product">${p.name}</span><div class="small">Barcode: ${p.code}</div></div><div>₹${p.price}<br><button class="remove" onclick="removeItem(${i})">Remove</button></div></div>`).join(""):'<div class="empty">Scan something to start shopping.</div>';
+document.getElementById("total").textContent=cart.reduce((s,p)=>s+p.price,0);
+}
+function removeItem(i){cart.splice(i,1);render()}
+function scanCode(){let e=document.getElementById("code");add(e.value);e.value=""}
+
+async function startScanner(){
+if(!window.isSecureContext){status("🔒 Camera needs HTTPS. Upload this app to an HTTPS website first.");return}
+if(!navigator.mediaDevices?.getUserMedia){status("❌ Camera is not supported by this browser.");return}
+try{
+stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}}});
+let v=document.getElementById("video");v.srcObject=stream;await v.play();running=true;
+if("BarcodeDetector" in window){
+detector=new BarcodeDetector({formats:["ean_13","ean_8","upc_a","upc_e","code_128","code_39","qr_code"]});
+status("🟢 Scanning — point at a barcode");loop();
+}else status("🟢 Camera is on. Your browser does not support automatic barcode detection; use Test Barcode.");
+}catch(e){status("⚠️ Camera permission was denied or unavailable.")}
+}
+async function loop(){
+if(!running||!detector)return;
+try{
+let found=await detector.detect(document.getElementById("video"));
+if(found.length){let code=found[0].rawValue,now=Date.now();if(code!==last||now-lastAt>1500){last=code;lastAt=now;add(code)}}
+}catch(e){}
+requestAnimationFrame(loop);
+}
+function stopScanner(){running=false;if(stream){stream.getTracks().forEach(t=>t.stop());stream=null}document.getElementById("video").srcObject=null;status("Scanner stopped.")}
+function openPay(){if(!cart.length){alert("Scan at least one product!");return}document.getElementById("amount").textContent=cart.reduce((s,p)=>s+p.price,0);document.getElementById("pay").style.display="flex"}
+function closePay(){document.getElementById("pay").style.display="none"}
+function finishPay(){
+closePay();let total=cart.reduce((s,p)=>s+p.price,0);
+document.getElementById("receipt").innerHTML="<b>🧾 AAVYA'S SCAN & SHOP</b><hr>"+cart.map(p=>p.emoji+" "+p.name+" — ₹"+p.price).join("<br>")+"<hr><b>GRAND TOTAL: ₹"+total+"</b><br><br>Order: AAV-"+Math.floor(100000+Math.random()*900000);
+document.getElementById("done").style.display="flex";beep()
+}
+function newOrder(){cart=[];render();document.getElementById("done").style.display="none";status("Ready for your next shopping trip!")}
+document.getElementById("code").addEventListener("keydown",e=>{if(e.key==="Enter")scanCode()});
+</script>
+</body>
+</html>
